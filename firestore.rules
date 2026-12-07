@@ -1,0 +1,236 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidWorkspace(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 40 &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 60 &&
+             data.adminEmail is string && data.adminEmail.size() <= 120 &&
+             data.role == 'ADMIN' &&
+             data.nextEmployeeSeq is int && data.nextEmployeeSeq >= 100 && data.nextEmployeeSeq <= 999999 &&
+             data.longStayMinutes is int && data.longStayMinutes >= 1 && data.longStayMinutes <= 120 &&
+             data.longStayRadiusMeters is int && data.longStayRadiusMeters >= 20 && data.longStayRadiusMeters <= 2000;
+    }
+
+    function isValidEmployeeStatus(status) {
+      return status in ['PENDING', 'ACTIVE', 'INACTIVE', 'SUSPENDED'];
+    }
+
+    function isValidEmployee(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.employeeCode is string && data.employeeCode.size() >= 3 && data.employeeCode.size() <= 32 &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+             data.mobile is string && data.mobile.size() >= 6 && data.mobile.size() <= 20 &&
+             data.workingArea is string && data.workingArea.size() >= 2 && data.workingArea.size() <= 100 &&
+             data.passwordHash is string && data.passwordHash.size() >= 8 && data.passwordHash.size() <= 128 &&
+             data.routeColorHex is string && data.routeColorHex.size() >= 7 && data.routeColorHex.size() <= 9 &&
+             isValidEmployeeStatus(data.status) &&
+             data.onDuty is bool &&
+             data.totalDutyHours is number && data.totalDutyHours >= 0 && data.totalDutyHours <= 100000 &&
+             (!('selfieBase64' in data) || (data.selfieBase64 is string && data.selfieBase64.size() <= 150000)) &&
+             (!('lastLat' in data) || (data.lastLat is number && data.lastLat >= -90 && data.lastLat <= 90)) &&
+             (!('lastLng' in data) || (data.lastLng is number && data.lastLng >= -180 && data.lastLng <= 180)) &&
+             (!('lastAccuracyMeters' in data) || (data.lastAccuracyMeters is number && data.lastAccuracyMeters >= 0 && data.lastAccuracyMeters <= 10000)) &&
+             (!('lastAddress' in data) || (data.lastAddress is string && data.lastAddress.size() <= 200)) &&
+             (!('lastLocationAt' in data) || isValidTimestamp(data.lastLocationAt)) &&
+             (!('activatedAt' in data) || isValidTimestamp(data.activatedAt));
+    }
+
+    function isValidAttendance(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.employeeId is string && isValidId(data.employeeId) &&
+             data.employeeCode is string && data.employeeCode.size() >= 3 && data.employeeCode.size() <= 32 &&
+             data.employeeName is string && data.employeeName.size() >= 2 && data.employeeName.size() <= 80 &&
+             data.dateKey is string && data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+             data.status in ['ON_DUTY', 'COMPLETED'] &&
+             data.startTimeMs is int && data.startTimeMs > 0 &&
+             (!('endTimeMs' in data) || (data.endTimeMs is int && data.endTimeMs >= data.startTimeMs)) &&
+             data.startLat is number && data.startLat >= -90 && data.startLat <= 90 &&
+             data.startLng is number && data.startLng >= -180 && data.startLng <= 180 &&
+             data.startAddress is string && data.startAddress.size() <= 200 &&
+             (!('startSelfieBase64' in data) || (data.startSelfieBase64 is string && data.startSelfieBase64.size() <= 150000)) &&
+             (!('endLat' in data) || (data.endLat is number && data.endLat >= -90 && data.endLat <= 90)) &&
+             (!('endLng' in data) || (data.endLng is number && data.endLng <= 180 && data.endLng >= -180)) &&
+             (!('endAddress' in data) || (data.endAddress is string && data.endAddress.size() <= 200)) &&
+             (!('endSelfieBase64' in data) || (data.endSelfieBase64 is string && data.endSelfieBase64.size() <= 150000)) &&
+             data.totalHours is number && data.totalHours >= 0 && data.totalHours <= 240 &&
+             data.stopCount is int && data.stopCount >= 0 && data.stopCount <= 5000 &&
+             data.longStayCount is int && data.longStayCount >= 0 && data.longStayCount <= 1000;
+    }
+
+    function isValidRoutePoint(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.employeeId is string && isValidId(data.employeeId) &&
+             data.employeeCode is string && data.employeeCode.size() >= 3 && data.employeeCode.size() <= 32 &&
+             data.employeeName is string && data.employeeName.size() >= 2 && data.employeeName.size() <= 80 &&
+             data.attendanceId is string && isValidId(data.attendanceId) &&
+             data.dateKey is string && data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+             data.lat is number && data.lat >= -90 && data.lat <= 90 &&
+             data.lng is number && data.lng >= -180 && data.lng <= 180 &&
+             data.accuracyMeters is number && data.accuracyMeters >= 0 && data.accuracyMeters <= 10000 &&
+             data.address is string && data.address.size() <= 200 &&
+             data.recordedAtMs is int && data.recordedAtMs > 0 &&
+             data.stayDurationSec is int && data.stayDurationSec >= 0 && data.stayDurationSec <= 864000 &&
+             data.longStayTriggered is bool &&
+             (!('stopId' in data) || (data.stopId is string && data.stopId.size() <= 128));
+    }
+
+    function isValidNotification(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.type in ['ACCOUNT_ACTIVATED', 'DUTY_START', 'DUTY_END', 'LONG_STAY_ALERT', 'GPS_UNAVAILABLE', 'ANNOUNCEMENT'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 500 &&
+             (!('employeeId' in data) || (data.employeeId is string && data.employeeId.size() <= 128)) &&
+             (!('employeeCode' in data) || (data.employeeCode is string && data.employeeCode.size() <= 32)) &&
+             (!('employeeName' in data) || (data.employeeName is string && data.employeeName.size() <= 80)) &&
+             (!('address' in data) || (data.address is string && data.address.size() <= 200)) &&
+             (!('stayDurationSec' in data) || (data.stayDurationSec is int && data.stayDurationSec >= 0 && data.stayDurationSec <= 864000)) &&
+             (!('stopId' in data) || (data.stopId is string && data.stopId.size() <= 128)) &&
+             data.readFlag is bool;
+    }
+
+    // --- Admin Workspace Root ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) && isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'brandName', 'ownerName', 'adminEmail', 'role', 'nextEmployeeSeq', 'longStayMinutes', 'longStayRadiusMeters', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'brandName', 'ownerName', 'adminEmail', 'role', 'nextEmployeeSeq', 'longStayMinutes', 'longStayRadiusMeters', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidWorkspace(incoming());
+
+      allow update: if isOwner(userId) && isValidId(userId) &&
+                       isValidWorkspace(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().role == existing().role &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'brandName', 'ownerName', 'adminEmail', 'nextEmployeeSeq', 'longStayMinutes', 'longStayRadiusMeters', 'updatedAt'
+                       ]);
+
+      allow delete: if false;
+
+      // --- Employees Subcollection ---
+      match /employees/{employeeId} {
+        allow get: if isOwner(userId) && isValidId(employeeId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(employeeId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'employeeCode', 'name', 'mobile', 'workingArea', 'passwordHash', 'routeColorHex', 'status', 'onDuty', 'totalDutyHours', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'employeeCode', 'name', 'mobile', 'workingArea', 'passwordHash', 'routeColorHex', 'status', 'onDuty', 'selfieBase64', 'lastLat', 'lastLng', 'lastAccuracyMeters', 'lastAddress', 'lastLocationAt', 'activatedAt', 'totalDutyHours', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidEmployee(incoming());
+
+        allow update: if isOwner(userId) && isValidId(employeeId) &&
+                         isValidEmployee(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().employeeCode == existing().employeeCode &&
+                         incoming().routeColorHex == existing().routeColorHex &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         (
+                           // Action: Admin account management & password reset
+                           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'mobile', 'workingArea', 'passwordHash', 'status', 'updatedAt']) ||
+                           // Action: Live selfie automatic activation
+                           incoming().diff(existing()).affectedKeys().hasOnly(['name', 'mobile', 'workingArea', 'passwordHash', 'selfieBase64', 'status', 'activatedAt', 'updatedAt']) ||
+                           // Action: Duty start / end & live GPS update
+                           incoming().diff(existing()).affectedKeys().hasOnly(['onDuty', 'lastLat', 'lastLng', 'lastAccuracyMeters', 'lastAddress', 'lastLocationAt', 'totalDutyHours', 'updatedAt'])
+                         );
+
+        allow delete: if isOwner(userId) && isValidId(employeeId);
+      }
+
+      // --- Attendance Subcollection ---
+      match /attendance/{attendanceId} {
+        allow get: if isOwner(userId) && isValidId(attendanceId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(attendanceId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'employeeId', 'employeeCode', 'employeeName', 'dateKey', 'status', 'startTimeMs', 'startLat', 'startLng', 'startAddress', 'totalHours', 'stopCount', 'longStayCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'employeeId', 'employeeCode', 'employeeName', 'dateKey', 'status', 'startTimeMs', 'endTimeMs', 'startLat', 'startLng', 'startAddress', 'startSelfieBase64', 'endLat', 'endLng', 'endAddress', 'endSelfieBase64', 'totalHours', 'stopCount', 'longStayCount', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidAttendance(incoming());
+
+        allow update: if isOwner(userId) && isValidId(attendanceId) &&
+                         isValidAttendance(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().employeeId == existing().employeeId &&
+                         incoming().createdAt == existing().createdAt &&
+                         existing().status != 'COMPLETED' &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         (
+                           // Action: End duty with selfie + GPS
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'endTimeMs', 'endLat', 'endLng', 'endAddress', 'endSelfieBase64', 'totalHours', 'updatedAt']) ||
+                           // Action: Stop / long-stay counter update while on duty
+                           incoming().diff(existing()).affectedKeys().hasOnly(['stopCount', 'longStayCount', 'totalHours', 'updatedAt'])
+                         );
+
+        allow delete: if false;
+      }
+
+      // --- Route Points Subcollection ---
+      match /route_points/{pointId} {
+        allow get: if isOwner(userId) && isValidId(pointId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(pointId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'employeeId', 'employeeCode', 'employeeName', 'attendanceId', 'dateKey', 'lat', 'lng', 'accuracyMeters', 'address', 'recordedAtMs', 'stayDurationSec', 'longStayTriggered', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'employeeId', 'employeeCode', 'employeeName', 'attendanceId', 'dateKey', 'lat', 'lng', 'accuracyMeters', 'address', 'recordedAtMs', 'stayDurationSec', 'longStayTriggered', 'stopId', 'createdAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidRoutePoint(incoming());
+
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      // --- Notifications & Announcements Subcollection ---
+      match /notifications/{notificationId} {
+        allow get: if isOwner(userId) && isValidId(notificationId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(notificationId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'type', 'title', 'message', 'readFlag', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'type', 'title', 'message', 'employeeId', 'employeeCode', 'employeeName', 'address', 'stayDurationSec', 'stopId', 'readFlag', 'createdAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidNotification(incoming());
+
+        allow update: if isOwner(userId) && isValidId(notificationId) &&
+                         isValidNotification(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['readFlag']);
+
+        allow delete: if isOwner(userId) && isValidId(notificationId);
+      }
+    }
+  }
+}

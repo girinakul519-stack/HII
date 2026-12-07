@@ -1,0 +1,143 @@
+{
+  "entities": {
+    "AdminWorkspace": {
+      "title": "AdminWorkspace",
+      "description": "NAKUL Airtel Distributor Office admin workspace configuration and ID sequence state",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID" },
+        "brandName": { "type": "string", "description": "Distributor brand name (NAKUL)" },
+        "ownerName": { "type": "string", "description": "Owner name (নকুল)" },
+        "adminEmail": { "type": "string", "description": "Admin verified Google email" },
+        "role": { "type": "string", "enum": ["ADMIN"], "description": "Workspace role" },
+        "nextEmployeeSeq": { "type": "integer", "description": "Auto-incrementing counter for Employee IDs" },
+        "longStayMinutes": { "type": "integer", "description": "Stay duration alert threshold in minutes (default 5)" },
+        "longStayRadiusMeters": { "type": "integer", "description": "Stay location radius in meters (default 100)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "brandName", "ownerName", "adminEmail", "role", "nextEmployeeSeq", "longStayMinutes", "longStayRadiusMeters", "createdAt", "updatedAt"]
+    },
+    "Employee": {
+      "title": "Employee",
+      "description": "RP Boy field employee account with permanent route color and activation/duty status",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner admin UID" },
+        "employeeCode": { "type": "string", "description": "Auto-generated Employee ID (e.g., NKL-RP-101)" },
+        "name": { "type": "string", "description": "Full name" },
+        "mobile": { "type": "string", "description": "Mobile phone number" },
+        "workingArea": { "type": "string", "description": "Assigned distributor beat/area" },
+        "passwordHash": { "type": "string", "description": "SHA-256 hashed account password/PIN" },
+        "routeColorHex": { "type": "string", "description": "Permanent unique hex route color" },
+        "status": { "type": "string", "enum": ["PENDING", "ACTIVE", "INACTIVE", "SUSPENDED"], "description": "Account lifecycle status" },
+        "onDuty": { "type": "boolean", "description": "True only while actively on duty" },
+        "selfieBase64": { "type": "string", "description": "Compressed live camera profile selfie" },
+        "lastLat": { "type": "number", "description": "Latest GPS latitude during active duty" },
+        "lastLng": { "type": "number", "description": "Latest GPS longitude during active duty" },
+        "lastAccuracyMeters": { "type": "number", "description": "GPS accuracy in meters" },
+        "lastAddress": { "type": "string", "description": "Last resolved address" },
+        "lastLocationAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last GPS fix" },
+        "activatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of selfie activation" },
+        "totalDutyHours": { "type": "number", "description": "Cumulative duty hours" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "employeeCode", "name", "mobile", "workingArea", "passwordHash", "routeColorHex", "status", "onDuty", "totalDutyHours", "createdAt", "updatedAt"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Daily duty shift record with start/end live selfies, GPS coordinates, and working hours",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "employeeId": { "type": "string" },
+        "employeeCode": { "type": "string" },
+        "employeeName": { "type": "string" },
+        "dateKey": { "type": "string", "description": "YYYY-MM-DD" },
+        "status": { "type": "string", "enum": ["ON_DUTY", "COMPLETED"] },
+        "startTimeMs": { "type": "integer" },
+        "endTimeMs": { "type": "integer" },
+        "startLat": { "type": "number" },
+        "startLng": { "type": "number" },
+        "startAddress": { "type": "string" },
+        "startSelfieBase64": { "type": "string" },
+        "endLat": { "type": "number" },
+        "endLng": { "type": "number" },
+        "endAddress": { "type": "string" },
+        "endSelfieBase64": { "type": "string" },
+        "totalHours": { "type": "number" },
+        "stopCount": { "type": "integer" },
+        "longStayCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "employeeId", "employeeCode", "employeeName", "dateKey", "status", "startTimeMs", "startLat", "startLng", "startAddress", "totalHours", "stopCount", "longStayCount", "createdAt", "updatedAt"]
+    },
+    "RoutePoint": {
+      "title": "RoutePoint",
+      "description": "Active-duty GPS breadcrumb with accuracy, address, and stop duration tracking",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "employeeId": { "type": "string" },
+        "employeeCode": { "type": "string" },
+        "employeeName": { "type": "string" },
+        "attendanceId": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "accuracyMeters": { "type": "number" },
+        "address": { "type": "string" },
+        "recordedAtMs": { "type": "integer" },
+        "stayDurationSec": { "type": "integer" },
+        "longStayTriggered": { "type": "boolean" },
+        "stopId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "employeeId", "employeeCode", "employeeName", "attendanceId", "dateKey", "lat", "lng", "accuracyMeters", "address", "recordedAtMs", "stayDurationSec", "longStayTriggered", "createdAt"]
+    },
+    "AdminNotification": {
+      "title": "AdminNotification",
+      "description": "Real-time admin notifications for activations, duty events, long-stay alerts, GPS warnings, and announcements",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "type": { "type": "string", "enum": ["ACCOUNT_ACTIVATED", "DUTY_START", "DUTY_END", "LONG_STAY_ALERT", "GPS_UNAVAILABLE", "ANNOUNCEMENT"] },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "employeeId": { "type": "string" },
+        "employeeCode": { "type": "string" },
+        "employeeName": { "type": "string" },
+        "address": { "type": "string" },
+        "stayDurationSec": { "type": "integer" },
+        "stopId": { "type": "string" },
+        "readFlag": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "title", "message", "readFlag", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/AdminWorkspace" },
+      "description": "Admin workspace settings and ID sequence state"
+    },
+    "/users/{userId}/employees/{employeeId}": {
+      "schema": { "$ref": "#/entities/Employee" },
+      "description": "RP Boy accounts managed by the admin"
+    },
+    "/users/{userId}/attendance/{attendanceId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Attendance logs with duty start/end selfies and GPS coordinates"
+    },
+    "/users/{userId}/route_points/{pointId}": {
+      "schema": { "$ref": "#/entities/RoutePoint" },
+      "description": "Active-duty GPS route breadcrumbs and stop duration logs"
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/AdminNotification" },
+      "description": "Admin alerts, long-stay notifications, and employee announcements"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "RP Boy Admin",
+  "description": "NAKUL Airtel Distributor Office RP Boy Admin app for employee management, live GPS tracking, long-stay alerts, selfie attendance, bilingual Bengali/English UI, and PDF/Excel reports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
